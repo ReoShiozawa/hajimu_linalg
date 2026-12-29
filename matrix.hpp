@@ -1,6 +1,19 @@
 #pragma once
+#ifdef __APPLE__
 #define ACCELERATE_NEW_LAPACK
 #include <Accelerate/Accelerate.h>
+#define HJ_LAPACK(name) name##_
+#else
+#ifdef _WIN32
+#include <openblas/cblas.h>
+#include <openblas/lapack.h>
+#else
+#include <cblas.h>
+#include <lapack.h>
+#endif
+static_assert(sizeof(lapack_int)==sizeof(int),"LP64 OpenBLAS required");
+#define HJ_LAPACK(name) LAPACK_##name
+#endif
 #include "common.hpp"
 #include "numeric.hpp"
 
@@ -20,7 +33,7 @@ static Value pack(const Vec& v){
     for(double x:v) hajimu_array_push(&out,hajimu_number(x));
     return out;
 }
-static Value tuple(initializer_list<Value> items){
+static Value packTuple(initializer_list<Value> items){
     Value out=hajimu_array();
     for(auto item:items) hajimu_array_push(&out,item);
     return out;
@@ -75,7 +88,7 @@ struct SVD {
         int info=0,lwork=8*max(x.m,x.n);
         Vec w(lwork);
         char job='S';
-        dgesvd_(&job,&job,&x.m,&x.n,x.data(),&x.m,s.data(),u.data(),&u.m,
+        HJ_LAPACK(dgesvd)(&job,&job,&x.m,&x.n,x.data(),&x.m,s.data(),u.data(),&u.m,
                 vt.data(),&vt.m,w.data(),&lwork,&info);
         lapack(info);
         finiteData(s);

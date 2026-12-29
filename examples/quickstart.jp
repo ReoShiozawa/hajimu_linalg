@@ -1,4 +1,4 @@
-取り込む "hajimu_linalg" として P
+取り込む "./hajimu_linalg.hjp" として P
 変数 A = [[2,1],[1,2]]
 表示(P["対称固有分解"](A)[0])
 表示(P["solve"](A,[4,5]))

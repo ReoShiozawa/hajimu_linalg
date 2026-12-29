@@ -2,7 +2,7 @@
 
 ## 公式パッケージの導入
 
-v0.1.0 は macOS arm64 向けです。はじむ v1.6.0 で検証しています。
+v0.1.1 の対象は macOS arm64、Linux x64（Ubuntu 24.04）、Windows x64（MSYS2 UCRT64）です。はじむ v1.6.0 を使用します。
 新しいプロジェクトでは最初に `nihongo pkg init` を実行します。
 
 ```sh
@@ -12,7 +12,7 @@ nihongo pkg add hajimu_linalg
 はじむからは `取り込む "hajimu_linalg" として P` で使用できます。
 以下のビルド手順はソースから開発する場合のものです。
 
-macOS / はじむ v1.6.0 / C++17。各コマンドはパッケージ直下で実行。
+はじむ v1.6.0 / C++17。各コマンドはパッケージ直下で実行。
 Python 3 はテストの起動と出力照合にだけ使用。実行時は .hjp を直接読み込む。
 
 ```sh
@@ -26,7 +26,16 @@ make test HAJIMU=../../../jp/nihongo
 `P["エラー"]()` (last_error) で理由、`P["エラー情報"]()` (error_info) で
 詳細配列を取得できる。正常時はそれぞれ空文字列と空配列。
 
-macOS の Accelerate (BLAS/LAPACK、新 LAPACK インターフェイス対応 SDK) を使用。
+- macOS: 新 LAPACK API 対応 SDK と Accelerate を使う。
+- Ubuntu 24.04: ビルド時に `libopenblas-dev` と `liblapacke-dev`（lapack.h 用）が必要。
+  リンクは `-lopenblas`。実行時は `libopenblas0` 系の共有ライブラリが必要。
+- Windows x64: MSYS2 UCRT64 の `mingw-w64-ucrt-x86_64-openblas` を使う。
+  実行時は `libopenblas.dll` と依存 DLL が見つかるよう UCRT64 の bin を PATH に含める。
+  両 OS とも整数引数が32ビットの通常版（LP64）を使用し、ILP64 は使用しない。
+
+テストは `make test HAJIMU=/absolute/path/to/nihongo`。Windows では UCRT64 の
+ネイティブ Python 3 を使い、`make test HAJIMU=C:/tools/hajimu.exe` とする。
+必要なら `PYTHON=python3` を実行ファイルのパスで上書きできる。
 
 ```jp
 取り込む "hajimu_linalg" として P

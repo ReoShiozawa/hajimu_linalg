@@ -18,7 +18,7 @@ template<int mode> static Value linear(int,Args a){
     x.square();
     int n=x.n,info=0;
     vector<int> piv(n);
-    dgetrf_(&n,&n,x.data(),&n,piv.data(),&info);
+    HJ_LAPACK(dgetrf)(&n,&n,x.data(),&n,piv.data(),&info);
     if(mode==0){
         if(info>0) return hajimu_number(0);
         lapack(info);
@@ -32,13 +32,13 @@ template<int mode> static Value linear(int,Args a){
         Vec b=readVec(a[1],n);
         char trans='N';
         int one=1;
-        dgetrs_(&trans,&n,&one,x.data(),&n,piv.data(),b.data(),&n,&info);
+        HJ_LAPACK(dgetrs)(&trans,&n,&one,x.data(),&n,piv.data(),b.data(),&n,&info);
         lapack(info);
         return pack(b);
     }
     int size=n*64;
     Vec w(size);
-    dgetri_(&n,x.data(),&n,piv.data(),w.data(),&size,&info);
+    HJ_LAPACK(dgetri)(&n,x.data(),&n,piv.data(),w.data(),&size,&info);
     lapack(info);
     return x.output();
 }
@@ -47,7 +47,7 @@ static Value chol(int,Args a){
     x.symmetric();
     char side='L';
     int info=0;
-    dpotrf_(&side,&x.n,x.data(),&x.n,&info);
+    HJ_LAPACK(dpotrf)(&side,&x.n,x.data(),&x.n,&info);
     check(!info,"正定値ではありません");
     for(int j=1;j<x.n;j++) for(int i=0;i<j;i++) x(i,j)=0;
     return x.output();
@@ -60,34 +60,34 @@ template<bool symmetric> static Value eigen(int,Args a){
     if(symmetric){
         x.symmetric();
         char job='V',side='L';
-        dsyev_(&job,&side,&n,x.data(),&n,real.data(),w.data(),&size,&info);
+        HJ_LAPACK(dsyev)(&job,&side,&n,x.data(),&n,real.data(),w.data(),&size,&info);
         lapack(info);
-        return ::tuple({pack(real),x.output()});
+        return packTuple({pack(real),x.output()});
     }
     char job='N';
     double dummy=0;
-    dgeev_(&job,&job,&n,x.data(),&n,real.data(),imag.data(),&dummy,&one,
+    HJ_LAPACK(dgeev)(&job,&job,&n,x.data(),&n,real.data(),imag.data(),&dummy,&one,
            &dummy,&one,w.data(),&size,&info);
     lapack(info);
-    return ::tuple({pack(real),pack(imag)});
+    return packTuple({pack(real),pack(imag)});
 }
 static Value qr(int,Args a){
     Mat x(a[0]);
     int k=min(x.m,x.n),size=64*x.n,info=0;
     Vec tau(k),w(size);
-    dgeqrf_(&x.m,&x.n,x.data(),&x.m,tau.data(),w.data(),&size,&info);
+    HJ_LAPACK(dgeqrf)(&x.m,&x.n,x.data(),&x.m,tau.data(),w.data(),&size,&info);
     lapack(info);
     Mat r(k,x.n);
     for(int j=0;j<x.n;j++) for(int i=0;i<min(k,j+1);i++) r(i,j)=x(i,j);
-    dorgqr_(&x.m,&k,&k,x.data(),&x.m,tau.data(),w.data(),&size,&info);
+    HJ_LAPACK(dorgqr)(&x.m,&k,&k,x.data(),&x.m,tau.data(),w.data(),&size,&info);
     lapack(info);
     x.n=k;
-    return ::tuple({x.output(),r.output()});
+    return packTuple({x.output(),r.output()});
 }
 template<int mode> static Value decompose(int,Args a){
     Mat x(a[0]);
     SVD f(x);
-    if(mode==0) return ::tuple({f.u.output(),pack(f.s),f.vt.output()});
+    if(mode==0) return packTuple({f.u.output(),pack(f.s),f.vt.output()});
     int rank=f.rank();
     if(mode==1) return hajimu_number(rank);
     if(mode==2){

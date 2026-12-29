@@ -7,11 +7,12 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 runtime = Path(sys.argv[1]).resolve()
+plugin = (root / "hajimu_linalg.hjp").resolve().as_posix()
 
 
 def run(path):
-    p = subprocess.run([runtime, path], cwd=root, capture_output=True,
-                       text=True, timeout=30)
+    p = subprocess.run([runtime.as_posix(), (root / path).resolve().as_posix()], cwd=root, capture_output=True,
+                       encoding="utf-8", timeout=30)
     assert p.returncode == 0 and not p.stderr, (p.stdout, p.stderr)
     return p.stdout.splitlines()
 
@@ -37,8 +38,8 @@ def verify(lines, expected):
 verify(run("examples/quickstart.jp"), [[1, 3], [1, 2], [1, 2], [4, 9]])
 verify(run("examples/iterative.jp"), [[1, 2, 3], 3, 0, [1, 2], 0])
 verify(run("examples/pcg.jp"), [[2, 3, 4], 1, 0])
-source = """
-取り込む "hajimu_linalg" として P
+source = f"""
+取り込む "{plugin}" として P
 変数 A = [[1,2],[3,4],[5,6]]
 変数 B = P["転置"](A)
 変数 Q = P["QR分解"](B)

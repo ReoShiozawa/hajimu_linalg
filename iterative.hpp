@@ -31,7 +31,7 @@ struct Residual {
         check(isfinite(relative),"相対残差が範囲外です");
     }
     Value report(Value first) const {
-        return ::tuple({first,hajimu_number(absolute),hajimu_number(relative)});
+        return packTuple({first,hajimu_number(absolute),hajimu_number(relative)});
     }
 };
 static Value residual(int,Args args){
@@ -77,7 +77,7 @@ template<Method method> static Value iterative(int,Args args){
         Vec solution=originalSolution();
         Residual error(a,solution,b,bn);
         check(error.relative<=tol,"再計算した残差が許容誤差を超えました");
-        return ::tuple({pack(solution),hajimu_number(step),hajimu_number(error.absolute),
+        return packTuple({pack(solution),hajimu_number(step),hajimu_number(error.absolute),
                         hajimu_number(error.relative)});
     };
     if(bn==0) return verify(0);
