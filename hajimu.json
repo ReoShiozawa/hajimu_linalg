@@ -1,0 +1,15 @@
+{
+  "schema_version": 2,
+  "name": "hajimu_linalg",
+  "version": "0.1.0",
+  "description": "行列分解と最小二乗法",
+  "author": "Reo Shiozawa",
+  "license": "MIT",
+  "language": "C++17",
+  "entry": "hajimu_linalg.hjp",
+  "platforms": [
+    "macos"
+  ],
+  "dependencies": {},
+  "build": "make"
+}

@@ -1,0 +1,5 @@
+Apple Accelerate framework (BLAS, LAPACK)
+https://developer.apple.com/accelerate/
+Copyright Apple Inc. and its contributors.
+Dynamically linked from macOS. No framework files are redistributed.
+Use of the system framework is subject to the applicable Apple software license.
