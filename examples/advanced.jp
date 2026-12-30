@@ -1,0 +1,13 @@
+取り込む "./hajimu_linalg.hjp" として P
+// 2か所の温度（度）の例。各行は同時刻の観測。
+変数 trainingTemps = 行列([[18,16],[22,24],[19,20.5],[21,19.5]])
+変数 pcModel = P["主成分分析"](trainingTemps,1)
+表示(pcModel[3][0])
+
+// 学習した平均と軸を使い、新たな2観測を1成分で復元する。
+変数 observedTemps = [[21,22],[22,21]]
+変数 pcScores = P["主成分変換"](observedTemps,pcModel)
+変数 rebuilt = P["主成分逆変換"](pcScores,pcModel)
+表示(pcScores[0][0])
+表示(rebuilt[1])
+表示(P["主成分復元誤差"](observedTemps,pcModel))

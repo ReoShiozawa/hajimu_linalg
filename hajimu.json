@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "hajimu_linalg",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "行列分解と最小二乗法",
   "author": "Reo Shiozawa",
   "license": "MIT",

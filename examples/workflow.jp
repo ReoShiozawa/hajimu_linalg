@@ -1,0 +1,13 @@
+取り込む "./hajimu_linalg.hjp" として P
+// 4段階の基準値で2台の計器を同時に校正する。各列が1台の読み。
+変数 calibration = 行列([[1,0],[1,1],[1,2],[1,3]])
+変数 readouts = [[1,10],[3,9],[5,8],[7,15]]
+表示(P["複数右辺最小二乗"](calibration,readouts))
+
+// 最終行だけ測定条件が違った場合。上段が切片、下段が傾き。
+変数 reliable = [1,1,1,0]
+変数 fitted = P["複数右辺重み付き最小二乗"](calibration,readouts,reliable)
+表示(fitted)
+変数 report = P["複数右辺残差"](calibration,fitted,readouts)
+表示(report[0][3])
+表示(P["行列積"]([[1,4]],fitted)[0])

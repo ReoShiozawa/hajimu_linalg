@@ -1,4 +1,6 @@
 #include "matrix.hpp"
+#include "pca.hpp"
+#include "multi_rhs.hpp"
 
 static Value transposeMat(int,Args a){
     Mat x(a[0]), y(x.n,x.m);
@@ -84,25 +86,81 @@ static Value qr(int,Args a){
     x.n=k;
     return packTuple({x.output(),r.output()});
 }
-template<int mode> static Value decompose(int,Args a){
+enum class Factor {Svd,Rank,Condition,Pinv};
+template<Factor mode> static Value decompose(int,Args a){
     Mat x(a[0]);
     SVD f(x);
-    if(mode==0) return packTuple({f.u.output(),pack(f.s),f.vt.output()});
+    if(mode==Factor::Svd) return packTuple({f.u.output(),pack(f.s),f.vt.output()});
     int rank=f.rank();
-    if(mode==1) return hajimu_number(rank);
-    if(mode==2){
-        Vec b=readVec(a[1],x.m),y(x.n);
-        for(int k=0;k<rank;k++){
-            double t=cblas_ddot(x.m,&f.u(0,k),1,b.data(),1)/f.s[k];
-            cblas_daxpy(x.n,t,&f.vt(k,0),f.k,y.data(),1);
-        }
-        return pack(y);
+    if(mode==Factor::Rank) return hajimu_number(rank);
+    if(mode==Factor::Condition){
+        check(rank==f.k,"数値ランクが不足しているため条件数を求められません");
+        return hajimu_number(f.s.front()/f.s.back());
     }
     Mat inv(x.n,x.m);
     for(int k=0;k<rank;k++)
         cblas_dger(CblasColMajor,x.n,x.m,1/f.s[k],&f.vt(k,0),f.k,
                    &f.u(0,k),1,inv.data(),x.n);
     return inv.output();
+}
+
+enum class Fit {Ordinary,Weighted,Ridge};
+template<Fit method,bool many=false> static Value leastSquares(int,Args a){
+    Mat x(a[0]);
+    Mat b=many?Mat(a[1]):Mat(x.m,1);
+    if constexpr(!many) b.a=readVec(a[1],x.m);
+    check(b.m==x.m,"右辺の行数が一致しません");
+    Mat y(x.n,b.n);
+    double lambda=0;
+    if constexpr(method==Fit::Weighted){
+        Vec w=readVec(a[2],x.m);
+        for(double v:w) check(v>=0,"重みは0以上です");
+        double largest=*max_element(w.begin(),w.end());
+        check(largest>0,"正の重みが1つ以上必要です");
+        // 重みの共通倍率は解に影響しない。平方根を取ってから正規化する。
+        double scale=sqrt(largest);
+        for(int i=0;i<x.m;i++){
+            double factor=sqrt(w[i])/scale;
+            for(int j=0;j<b.n;j++) b(i,j)*=factor;
+            for(int j=0;j<x.n;j++) x(i,j)*=factor;
+        }
+    }else if constexpr(method==Fit::Ridge){
+        lambda=num(a[2]);
+        check(lambda>=0,"正則化係数は0以上です");
+    }
+    SVD f(x);
+    int count=lambda>0?f.k:f.rank();
+    double penalty=sqrt(lambda);
+    // 右辺を一括で U の基底に射影し、全列で同じ特異値分解を使う。
+    Mat projected(f.k,b.n);
+    if(count) cblas_dgemm(CblasColMajor,CblasTrans,CblasNoTrans,count,b.n,x.m,1,
+                          f.u.data(),x.m,b.data(),b.m,0,projected.data(),f.k);
+    finiteData(projected.a);
+    for(int j=0;j<b.n;j++) for(int k=0;k<count;k++){
+        double s=f.s[k];
+        double& t=projected(k,j);
+        if(s==0){t=0;continue;}
+        // s/(s²+lambda) を大きい方の尺度で割り、特異値の二乗を作らない。
+        if(lambda==0) t/=s;
+        else if(s>=penalty){
+            double r=penalty/s;
+            t=(t/(1+r*r))/s;
+        }else{
+            double r=s/penalty;
+            // s/√lambda が丸めで0になっても t*s/lambda の桁を保つ。
+            int et,es,el;
+            double mantissa=frexp(t,&et)*frexp(s,&es)/frexp(lambda,&el);
+            t=scalbn(mantissa/(1+r*r),et+es-el);
+        }
+    }
+    finiteData(projected.a);
+    if(count) cblas_dgemm(CblasColMajor,CblasTrans,CblasNoTrans,x.n,b.n,count,1,
+                          f.vt.data(),f.k,projected.data(),f.k,0,y.data(),x.n);
+    if constexpr(many) return y.output();
+    return pack(y.a);
+}
+template<Fit method> static Value leastSquaresMany(int n,Args a){
+    return leastSquares<method,true>(n,a);
 }
 
 // COO入力の重複座標を合算し、行順で保持する。
@@ -159,15 +217,28 @@ PLUGIN("hajimu_linalg",
     API("行列積","matmul",multiply,2),
     API("行列式","det",linear<0>,1),
     API("連立方程式","solve",linear<1>,2),
+    API("複数右辺連立方程式","solve_many",solveMany<false>,2),
+    API("正定値連立方程式","solve_spd",solveMany<true>,2),
+    API("複数右辺残差","residual_many",residualMany,3),
     API("逆行列","inverse",linear<2>,1),
     API("コレスキー分解","cholesky",chol,1),
     API("対称固有分解","eigh",eigen<true>,1),
     API("固有値","eigvals",eigen<false>,1),
     API("QR分解","qr",qr,1),
-    API("特異値分解","svd",decompose<0>,1),
-    API("階数","rank",decompose<1>,1),
-    API("最小二乗","least_squares",decompose<2>,2),
-    API("擬似逆行列","pinv",decompose<3>,1),
+    API("特異値分解","svd",decompose<Factor::Svd>,1),
+    API("階数","rank",decompose<Factor::Rank>,1),
+    API("条件数","condition_number",decompose<Factor::Condition>,1),
+    API("主成分分析","pca_fit",pcaFit,2),
+    API("主成分変換","pca_transform",pcaApply<PcaOp::Project>,2),
+    API("主成分逆変換","pca_inverse",pcaApply<PcaOp::Inverse>,2),
+    API("主成分復元誤差","pca_reconstruction_error",pcaApply<PcaOp::Error>,2),
+    API("最小二乗","least_squares",leastSquares<Fit::Ordinary>,2),
+    API("重み付き最小二乗","weighted_least_squares",leastSquares<Fit::Weighted>,3),
+    API("リッジ最小二乗","ridge_least_squares",leastSquares<Fit::Ridge>,3),
+    API("複数右辺最小二乗","least_squares_many",leastSquaresMany<Fit::Ordinary>,2),
+    API("複数右辺重み付き最小二乗","weighted_least_squares_many",leastSquaresMany<Fit::Weighted>,3),
+    API("複数右辺リッジ最小二乗","ridge_least_squares_many",leastSquaresMany<Fit::Ridge>,3),
+    API("擬似逆行列","pinv",decompose<Factor::Pinv>,1),
     API("疎行列","sparse",createSparse,3),
     API("疎行列解放","sparse_free",releaseSparse,1),
     API("非零数","nnz",nnz,1),
