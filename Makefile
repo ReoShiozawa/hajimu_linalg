@@ -14,3 +14,4 @@ $(TARGET): plugin.cpp $(wildcard *.hpp *.h) Makefile
 test: all
 	$(PYTHON) tests/regression.py "$(HAJIMU)"
 	$(PYTHON) tests/csr.py "$(HAJIMU)"
+	$(PYTHON) tests/pcg_job.py "$(HAJIMU)"
