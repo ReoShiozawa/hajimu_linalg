@@ -163,47 +163,26 @@ template<Fit method> static Value leastSquaresMany(int n,Args a){
     return leastSquares<method,true>(n,a);
 }
 
-// COO入力の重複座標を合算し、行順で保持する。
-struct Sparse {
-    int m,n;
-    map<pair<int,int>,double> cells;
-    explicit Sparse(Args a):m(integer(a[0],1,1000000)),n(integer(a[1],1,1000000)){
-        bool native=a[2].type==VALUE_MATRIX;
-        int count=native?a[2].matrix.rows:len(a[2]);
-        if(native) check(a[2].matrix.cols==3,"座標行列は3列です");
-        check(count<=1000000,"要素が多すぎます");
-        for(int k=0;k<count;k++){
-            if(!native) check(vectorLength(at(a[2],k))==3,"[行,列,値]が必要です");
-            auto field=[&](int c){
-                return native?matrixElement(a[2],k,c):element(at(a[2],k),c);
-            };
-            int i=integer(hajimu_number(field(0)),0,m-1);
-            int j=integer(hajimu_number(field(1)),0,n-1);
-            double& v=cells[{i,j}];
-            v+=field(2);
-            check(isfinite(v),"要素が範囲外です");
-            if(!v) cells.erase({i,j});
-        }
-    }
-};
+#include "sparse_csr.hpp"
 static thread_local Handles<Sparse> sparse;
-static Value createSparse(int,Args a){return sparse.add(Sparse(a));}
+static Value createSparse(int,Args a){return sparse.add(Sparse::fromCOO(a));}
+static Value createCSR(int,Args a){return sparse.add(Sparse::fromCSR(a));}
+static Value exportCSR(int,Args a){return sparse.get(a[0]).exportCSR();}
 static Value releaseSparse(int,Args a){return sparse.close(a[0]);}
-static Value nnz(int,Args a){return hajimu_number(sparse.get(a[0]).cells.size());}
+static Value nnz(int,Args a){return hajimu_number(sparse.get(a[0]).values.size());}
 static Value dense(int,Args a){
     auto& s=sparse.get(a[0]);
     Mat x(s.m,s.n);
-    for(auto& [ij,v]:s.cells) x(ij.first,ij.second)=v;
+    s.each([&](int i,int j,double v){ x(i,j)=v; });
     return x.output();
 }
 template<bool trans> static Value spmv(int,Args a){
     auto& s=sparse.get(a[0]);
     Vec x=readVec(a[1],trans?s.m:s.n),y(trans?s.n:s.m);
-    for(auto& [ij,v]:s.cells){
-        auto [i,j]=ij;
+    s.each([&](int i,int j,double v){
         if(trans) swap(i,j);
         y[i]+=v*x[j];
-    }
+    });
     return pack(y);
 }
 #include "iterative.hpp"
@@ -240,6 +219,8 @@ PLUGIN("hajimu_linalg",
     API("複数右辺リッジ最小二乗","ridge_least_squares_many",leastSquaresMany<Fit::Ridge>,3),
     API("擬似逆行列","pinv",decompose<Factor::Pinv>,1),
     API("疎行列","sparse",createSparse,3),
+    API("CSR読込","sparse_from_csr",createCSR,5),
+    API("CSR取出","sparse_to_csr",exportCSR,1),
     API("疎行列解放","sparse_free",releaseSparse,1),
     API("非零数","nnz",nnz,1),
     API("密行列化","to_dense",dense,1),

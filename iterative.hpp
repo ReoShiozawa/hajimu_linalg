@@ -2,7 +2,7 @@
 
 static Vec product(const Sparse& a,const Vec& x){
     Vec y(a.m);
-    for(auto& [ij,v]:a.cells) y[ij.first]+=v*x[ij.second];
+    a.each([&](int i,int j,double v){ y[i]+=v*x[j]; });
     finiteData(y);
     return y;
 }
@@ -54,14 +54,13 @@ template<Method method> static Value iterative(int,Args args){
     Vec diagonal(jacobi?n:0);
     if(cg){
         for(int i=0;i<n;i++){
-            auto diag=a.cells.find({i,i});
-            check(diag!=a.cells.end() && diag->second>0,"CGには正の対角成分が必要です");
-            if(jacobi) diagonal[i]=diag->second;
+            double diag=a.coefficient(i,i);
+            check(diag>0,"CGには正の対角成分が必要です");
+            if(jacobi) diagonal[i]=diag;
         }
-        for(auto& [ij,v]:a.cells){
-            auto it=a.cells.find({ij.second,ij.first});
-            check(it!=a.cells.end() && it->second==v,"CGには対称行列が必要です");
-        }
+        a.each([&](int i,int j,double v){
+            check(a.coefficient(j,i)==v,"CGには対称行列が必要です");
+        });
     }
     // 極端な右辺は2の累乗で正規化し、内積の二乗での桁あふれを抑える。
     int exponent=0;
