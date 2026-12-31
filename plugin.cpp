@@ -186,8 +186,13 @@ template<bool trans> static Value spmv(int,Args a){
     return pack(y);
 }
 #include "iterative.hpp"
+#include "pcg_job.hpp"
 
 PLUGIN("hajimu_linalg",
+    API("PCG開始","pcg_begin",pcgBegin,4),
+    API("PCG進行","pcg_advance",pcgAdvance,2),
+    API("PCG結果","pcg_result",pcgResult,1),
+    API("PCG中断","pcg_cancel",pcgCancel,1),
     API("共役勾配法","cg",iterative<Method::CG>,4),
     API("前処理付き共役勾配法","pcg",iterative<Method::PCG>,4),
     API("安定化双共役勾配法","bicgstab",iterative<Method::BiCGSTAB>,4),
