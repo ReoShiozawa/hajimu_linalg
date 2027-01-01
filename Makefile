@@ -15,3 +15,4 @@ test: all
 	$(PYTHON) tests/regression.py "$(HAJIMU)"
 	$(PYTHON) tests/csr.py "$(HAJIMU)"
 	$(PYTHON) tests/pcg_job.py "$(HAJIMU)"
+	$(PYTHON) tests/sparse_qr.py "$(HAJIMU)"
