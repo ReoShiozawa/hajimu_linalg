@@ -164,7 +164,15 @@ template<Fit method> static Value leastSquaresMany(int n,Args a){
 }
 
 #include "sparse_csr.hpp"
-static thread_local Handles<Sparse> sparse;
+// CSR snapshots are immutable. Jobs retain the same backing arrays after the caller frees its handle.
+struct SparseStore {
+    Handles<shared_ptr<const Sparse>> entries;
+    Value add(Sparse value){return entries.add(make_shared<const Sparse>(std::move(value)));}
+    shared_ptr<const Sparse> pin(const Value& id){return entries.get(id);}
+    const Sparse& get(const Value& id){return *entries.get(id);}
+    Value close(const Value& id){return entries.close(id);}
+};
+static thread_local SparseStore sparse;
 static Value createSparse(int,Args a){return sparse.add(Sparse::fromCOO(a));}
 static Value createCSR(int,Args a){return sparse.add(Sparse::fromCSR(a));}
 static Value exportCSR(int,Args a){return sparse.get(a[0]).exportCSR();}
@@ -187,8 +195,14 @@ template<bool trans> static Value spmv(int,Args a){
 }
 #include "iterative.hpp"
 #include "pcg_job.hpp"
+#include "sparse_qr.hpp"
 
 PLUGIN("hajimu_linalg",
+    API("疎QR開始","sparse_qr_begin",SparseQR::begin,3),
+    API("疎QR進行","sparse_qr_step",SparseQR::step,2),
+    API("疎QR状態","sparse_qr_info",SparseQR::info,1),
+    API("疎QR複数右辺","sparse_qr_solve_many",SparseQR::solve,2),
+    API("疎QR解放","sparse_qr_close",SparseQR::close,1),
     API("PCG開始","pcg_begin",pcgBegin,4),
     API("PCG進行","pcg_advance",pcgAdvance,2),
     API("PCG結果","pcg_result",pcgResult,1),

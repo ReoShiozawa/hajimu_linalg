@@ -2,13 +2,14 @@
 // 同一スナップショットを使うJacobi前処理付きCG。長い反復を小さな呼出しに分ける。
 // 診断は元の右辺で再計算し、収束していない近似値を確定値として返さない。
 struct PcgJob {
-    Sparse a;
+    shared_ptr<const Sparse> retained;
+    const Sparse& a;
     Vec originalB,rhs,x,r,p,z,diagonal;
     int limit,completed=0,exponent=0;
     double tol,bn,scaledNorm,previous=0;
     string status="running",reason="none";
     bool restart=true;
-    PcgJob(Args args): a(sparse.get(args[0])), originalB(readVec(args[1],a.m)),
+    PcgJob(Args args): retained(sparse.pin(args[0])),a(*retained), originalB(readVec(args[1],a.m)),
         rhs(originalB),x(a.n),r(a.n),p(a.n),z(a.n),diagonal(a.n),
         limit(integer(args[3],1,100000)),tol(num(args[2])),bn(norm2(originalB)),scaledNorm(0){
         check(a.m==a.n && tol>0&&tol<1,"正方行列と0<tol<1が必要です");
